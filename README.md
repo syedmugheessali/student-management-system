@@ -38,6 +38,7 @@ A small web application for managing students (add, view, update, delete), deliv
 |---|---|---|
 | Add a student | `POST /api/students` | `201` |
 | View all students | `GET /api/students` | `200` |
+| Search students (v1.1.0) | `GET /api/students?q=text` | `200` |
 | View one student | `GET /api/students/:id` | `200` |
 | Update a student | `PUT /api/students/:id` | `200` |
 | Delete a student | `DELETE /api/students/:id` | `204` |
@@ -68,7 +69,7 @@ npm start                       # http://localhost:3000 (in-memory storage)
 
 ```powershell
 npm run lint                    # ESLint
-npm test                        # 28 Jest/Supertest test cases
+npm test                        # 29 Jest/Supertest test cases
 npm run test:coverage           # with coverage report in coverage/
 ```
 

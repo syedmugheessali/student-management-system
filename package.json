@@ -1,6 +1,6 @@
 {
   "name": "student-management-system",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Student Management System with an end-to-end DevOps pipeline (DevOps SEN-429, Assignment 2)",
   "main": "src/server.js",
   "scripts": {

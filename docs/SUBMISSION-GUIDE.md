@@ -59,7 +59,7 @@ npm run test:coverage
 ```
 
 📸 Screenshots:
-- [ ] Terminal output of `npm test -- --verbose` (28 passing tests)
+- [ ] Terminal output of `npm test -- --verbose` (29 passing tests)
 - [ ] Coverage table from `npm run test:coverage`
 - [ ] Test step output in GitHub Actions
 
