@@ -25,6 +25,7 @@
       - git
       - ca-certificates
       - jq
+      - tree
 
   tasks:
     # ---- Configuration task 1: install dependencies ----
@@ -70,7 +71,7 @@
         project_src: "{{ app_dir }}"
         project_name: "{{ compose_project }}"
         build: policy
-        pull: missing
+        pull: policy
         state: present
 
     - name: Wait for the application health check to pass
