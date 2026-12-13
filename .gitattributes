@@ -1,0 +1,4 @@
+# Keep LF endings so shell, YAML and Dockerfiles work inside Linux containers and CI runners
+* text=auto eol=lf
+*.png binary
+*.jpg binary
