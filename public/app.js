@@ -53,8 +53,9 @@ function renderStudents(students) {
 }
 
 async function loadStudents() {
+  const q = $('search').value.trim();
   try {
-    renderStudents(await request(API));
+    renderStudents(await request(q ? `${API}?q=${encodeURIComponent(q)}` : API));
   } catch (err) {
     showMessage(`Could not load students: ${err.message}`, true);
   }
@@ -107,6 +108,12 @@ $('student-form').addEventListener('submit', async (event) => {
   } catch (err) {
     showMessage(err.message, true);
   }
+});
+
+let searchTimer;
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadStudents, 250);
 });
 
 $('cancel-btn').addEventListener('click', () => {

@@ -81,7 +81,9 @@ th { background: #f0f3f7; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .row-actions button { padding: 4px 10px; font-size: 0.8rem; }
 
-.list-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.list-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.list-header h2 { margin-bottom: 12px; }
+#search { min-width: 260px; margin-bottom: 12px; }
 
 .muted { color: #7b8794; font-weight: 400; }
 .success { color: #1e7e34; }
