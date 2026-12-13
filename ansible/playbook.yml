@@ -1,0 +1,89 @@
+---
+# Configures a host and deploys the Student Management System with Docker Compose.
+#
+#   ansible-playbook -i inventory.ini playbook.yml -K          # -K asks for the sudo password
+#   ansible-playbook -i inventory.ini playbook.yml -K          # run again: changed=0 (idempotent)
+#
+# Override any variable with -e, e.g.  -e app_port=9000 -e app_version=1.1.0
+
+- name: Configure host and deploy Student Management System
+  hosts: app_servers
+  gather_facts: true
+
+  vars:
+    app_name: student-management-system
+    app_version: "1.0.0"
+    app_port: 8090
+    app_dir: "{{ ansible_facts['env']['HOME'] }}/sms-deploy"
+    source_dir: "{{ (playbook_dir + '/..') | realpath }}"
+    compose_project: sms-ansible
+    db_name: students
+    db_user: sms
+    db_password: "sms_ansible_password"
+    system_packages:
+      - curl
+      - git
+      - ca-certificates
+      - jq
+
+  tasks:
+    # ---- Configuration task 1: install dependencies ----
+    - name: Install system dependencies
+      become: true
+      ansible.builtin.apt:
+        name: "{{ system_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Check that Docker Engine and the Compose plugin are available
+      ansible.builtin.command: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Show Docker Compose version
+      ansible.builtin.debug:
+        msg: "{{ compose_version.stdout }}"
+
+    # ---- Configuration task 2: configure the application environment ----
+    - name: Create application deployment directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write application environment file (.env)
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+
+    - name: Write Docker Compose deployment file
+      ansible.builtin.template:
+        src: templates/docker-compose.yml.j2
+        dest: "{{ app_dir }}/docker-compose.yml"
+        mode: "0644"
+
+    # ---- Configuration task 3: deploy the application ----
+    - name: Build image (if missing) and start the application stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_dir }}"
+        project_name: "{{ compose_project }}"
+        build: policy
+        pull: missing
+        state: present
+
+    - name: Wait for the application health check to pass
+      ansible.builtin.uri:
+        url: "http://localhost:{{ app_port }}/health"
+        return_content: true
+      register: health
+      until: health.status == 200
+      retries: 20
+      delay: 3
+
+    - name: Report deployed version
+      ansible.builtin.debug:
+        msg: >-
+          {{ app_name }} v{{ health.json.version }} is running at
+          http://localhost:{{ app_port }} (storage: {{ health.json.storage }})
