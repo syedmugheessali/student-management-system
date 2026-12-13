@@ -2,6 +2,10 @@
 
 Work through this list in order. Each **📸** marks a screenshot to put in the report.
 
+> **If Docker cannot run on your PC** (for example, CPU virtualization is turned off in the BIOS), every Docker, Terraform and Ansible step still runs for real in GitHub Actions on each push to `main`:
+> * The **Docker**, **Terraform** and **Ansible** job logs are your execution output for Tasks 4–6.
+> * The **Deploy v1.0.0, Update to Latest** job deploys release v1.0.0 with Docker Compose, then drives the app in Chromium (add, view, update, delete). It then deploys the latest version and checks that the data survived and that search works. Its screenshots and `docker compose ps` output are attached to the run as the `deployment-evidence` artifact (Task 7).
+
 ## Step 0: Install the tools
 
 1. Docker Desktop: install it, start it, and check that `docker version` works in PowerShell.
