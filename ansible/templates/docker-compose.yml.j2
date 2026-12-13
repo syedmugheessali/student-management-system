@@ -19,6 +19,7 @@ services:
     build:
       context: {{ source_dir }}
     image: sms-app:{{ app_version }}
+    pull_policy: never   # built locally from source, never pulled from a registry
     restart: unless-stopped
     depends_on:
       db:
