@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and adjust.
+
+# Windows (Docker Desktop, PowerShell):
+docker_host = "npipe:////./pipe/docker_engine"
+# Linux / macOS / WSL:
+# docker_host = "unix:///var/run/docker.sock"
+
+environment = "dev"
+app_port    = 8081
+app_version = "1.0.0"
+db_password = "change_me"

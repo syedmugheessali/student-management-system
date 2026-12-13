@@ -1,0 +1,12 @@
+node_modules
+coverage
+.git
+.github
+.env
+terraform
+ansible
+docs
+tests
+*.md
+Dockerfile
+docker-compose.yml
