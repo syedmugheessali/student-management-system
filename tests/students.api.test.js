@@ -89,6 +89,22 @@ describe('View students (GET /api/students)', () => {
     await request(app).get('/api/students/42').expect(404);
   });
 
+  test('filters students with ?q= by name, email or enrollment no.', async () => {
+    await request(app).post('/api/students').send(validStudent);
+    await request(app)
+      .post('/api/students')
+      .send({ ...validStudent, email: 'bilal@example.com', enrollmentNo: '02-131232-002', name: 'Bilal Ahmed' });
+
+    const byName = await request(app).get('/api/students?q=bilal');
+    expect(byName.body.map((s) => s.name)).toEqual(['Bilal Ahmed']);
+
+    const byEnrollment = await request(app).get('/api/students?q=232-001');
+    expect(byEnrollment.body.map((s) => s.name)).toEqual(['Ayesha Khan']);
+
+    const none = await request(app).get('/api/students?q=zzz');
+    expect(none.body).toEqual([]);
+  });
+
   test('rejects a non-numeric id with 400', async () => {
     await request(app).get('/api/students/abc').expect(400);
   });

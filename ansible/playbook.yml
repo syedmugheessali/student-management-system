@@ -12,7 +12,7 @@
 
   vars:
     app_name: student-management-system
-    app_version: "1.0.0"
+    app_version: "1.1.0"
     app_port: 8090
     app_dir: "{{ ansible_facts['env']['HOME'] }}/sms-deploy"
     source_dir: "{{ (playbook_dir + '/..') | realpath }}"
