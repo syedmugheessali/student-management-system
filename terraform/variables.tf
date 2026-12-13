@@ -29,7 +29,7 @@ variable "app_port" {
 variable "app_version" {
   description = "Tag given to the application image built from the repository"
   type        = string
-  default     = "1.0.0"
+  default     = "1.1.0"
 }
 
 variable "postgres_image" {

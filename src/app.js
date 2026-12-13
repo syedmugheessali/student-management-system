@@ -35,9 +35,13 @@ function createApp({ store, version = process.env.APP_VERSION || pkg.version }) 
     return next();
   });
 
-  // View all students
+  // View all students, optionally filtered with ?q= (name, email or enrollment no.)
   router.get('/', async (req, res) => {
-    res.json(await store.list());
+    const students = await store.list();
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    if (!q) return res.json(students);
+    return res.json(students.filter((s) =>
+      [s.name, s.email, s.enrollmentNo].some((v) => v.toLowerCase().includes(q))));
   });
 
   // View one student
