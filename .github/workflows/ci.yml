@@ -81,6 +81,65 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  # ---------------------------------------------------------------- Task 7
+  deploy-and-update:
+    name: Deploy v1.0.0, Update to Latest (browser screenshots)
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout source code (with tags)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install Playwright + Chromium
+        run: |
+          echo "TOOLS=$RUNNER_TEMP/ui-tools" >> "$GITHUB_ENV"
+          echo "EVIDENCE=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+          TOOLS="$RUNNER_TEMP/ui-tools"; mkdir -p "$TOOLS" "$RUNNER_TEMP/evidence"
+          cp scripts/ui-screenshots.js scripts/smoke-test.js "$TOOLS/"
+          cd "$TOOLS" && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+
+      - name: Deploy release v1.0.0 with Docker Compose
+        run: |
+          git -c advice.detachedHead=false checkout v1.0.0
+          docker compose up -d --build --wait
+          docker compose ps | tee "$EVIDENCE/01-compose-ps-v1.0.0.txt"
+          curl -s http://localhost:8080/health | tee "$EVIDENCE/01-health-v1.0.0.json"
+
+      - name: Verify all four functions in the browser (v1.0.0)
+        run: node "$TOOLS/ui-screenshots.js" http://localhost:8080 "$EVIDENCE" initial
+
+      - name: Deploy the updated version (rebuild + recreate app container)
+        run: |
+          git checkout ${{ github.sha }}
+          docker compose up -d --build --wait 2>&1 | tee "$EVIDENCE/02-compose-update-output.txt"
+          docker compose ps | tee "$EVIDENCE/02-compose-ps-updated.txt"
+          curl -s http://localhost:8080/health | tee "$EVIDENCE/02-health-updated.json"
+
+      - name: Verify the updated version in the browser
+        run: |
+          node "$TOOLS/ui-screenshots.js" http://localhost:8080 "$EVIDENCE" updated
+          node "$TOOLS/smoke-test.js" http://localhost:8080 | tee "$EVIDENCE/03-smoke-test-updated.txt"
+
+      - name: Upload deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-evidence
+          path: ${{ runner.temp }}/evidence/
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
   # ---------------------------------------------------------------- Task 5
   terraform:
     name: Terraform (Docker provider)
