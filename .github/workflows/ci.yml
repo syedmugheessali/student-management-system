@@ -228,3 +228,140 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose -p sms-ansible -f "$HOME/sms-deploy/docker-compose.yml" down -v || true
+
+  # ---------------------------------------------------------------- Security & compliance
+  security:
+    name: Security Scans (npm audit, Trivy)
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build Docker image
+        run: docker build -t sms-app:scan .
+
+      - name: Trivy image scan - HIGH/CRITICAL report
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: sms-app:scan
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Trivy image scan - gate on fixable CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: sms-app:scan
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+        env:
+          TRIVY_SKIP_DB_UPDATE: "true"
+
+      - name: Trivy configuration scan (Dockerfile, Compose, Terraform)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          exit-code: "0"
+
+  # ---------------------------------------------------------------- Monitoring & logging
+  monitoring:
+    name: Monitoring & Logging (Prometheus, Grafana)
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Playwright + Chromium
+        run: |
+          echo "TOOLS=$RUNNER_TEMP/ui-tools" >> "$GITHUB_ENV"
+          echo "EVIDENCE=$RUNNER_TEMP/monitoring-evidence" >> "$GITHUB_ENV"
+          TOOLS="$RUNNER_TEMP/ui-tools"; mkdir -p "$TOOLS" "$RUNNER_TEMP/monitoring-evidence"
+          cp scripts/monitoring-screenshots.js scripts/smoke-test.js "$TOOLS/"
+          cd "$TOOLS" && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+
+      - name: Start application with the monitoring profile
+        run: |
+          docker compose --profile monitoring up -d --build --wait
+          docker compose --profile monitoring ps | tee "$EVIDENCE/01-compose-ps-monitoring.txt"
+
+      - name: Generate traffic (adds, reads, updates, deletes, 404s)
+        run: |
+          for i in 1 2 3 4 5; do
+            curl -s -o /dev/null -X POST http://localhost:8080/api/students -H 'Content-Type: application/json' \
+              -d "{\"name\":\"Student $i\",\"email\":\"student$i@example.com\",\"enrollmentNo\":\"02-131232-10$i\",\"program\":\"BSE\",\"semester\":7}"
+          done
+          for i in $(seq 1 45); do
+            node "$TOOLS/smoke-test.js" http://localhost:8080 > /dev/null
+            curl -s -o /dev/null http://localhost:8080/api/students
+            curl -s -o /dev/null http://localhost:8080/api/students/99999
+            sleep 1
+          done
+
+      - name: Query Prometheus API
+        run: |
+          curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health, lastScrape}' | tee "$EVIDENCE/02-prometheus-targets.json"
+          curl -s --get http://localhost:9090/api/v1/query --data-urlencode 'query=sum by (route, status) (http_requests_total)' \
+            | jq -r '.data.result[] | "\(.metric.route) \(.metric.status) \(.value[1])"' | tee "$EVIDENCE/03-requests-by-route.txt"
+          curl -s http://localhost:8080/metrics | grep -E '^(# (HELP|TYPE) )?(http_requests_total|http_request_duration_seconds_count|students_total|app_database_up|process_resident_memory_bytes)' > "$EVIDENCE/04-metrics-endpoint.txt"
+          cat "$EVIDENCE/04-metrics-endpoint.txt"
+
+      - name: Structured JSON application logs
+        run: docker compose logs --no-log-prefix app | tail -n 25 | tee "$EVIDENCE/05-app-json-logs.txt"
+
+      - name: Screenshots - healthy system
+        run: node "$TOOLS/monitoring-screenshots.js" "$EVIDENCE" healthy
+
+      - name: Simulate an outage - stop the database
+        run: |
+          docker compose stop db
+          sleep 50
+          curl -s http://localhost:9090/api/v1/alerts | jq '.data.alerts[] | {alert: .labels.alertname, state, severity: .labels.severity}' | tee "$EVIDENCE/06-alerts-during-outage.json"
+          curl -s -o /dev/null -w "GET /health -> HTTP %{http_code}\n" http://localhost:8080/health | tee -a "$EVIDENCE/06-alerts-during-outage.json"
+          docker compose ps app | tee "$EVIDENCE/06-app-status-during-outage.txt"
+          docker compose logs --no-log-prefix --tail 12 app | tee "$EVIDENCE/06-app-logs-during-outage.txt"
+
+      - name: Screenshots - alert firing
+        run: node "$TOOLS/monitoring-screenshots.js" "$EVIDENCE" outage
+
+      - name: Recover - start the database again
+        run: |
+          docker compose start db
+          sleep 30
+          curl -s http://localhost:8080/health | tee "$EVIDENCE/07-health-after-recovery.json"
+          node "$TOOLS/monitoring-screenshots.js" "$EVIDENCE" recovered
+
+      - name: Upload monitoring evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: monitoring-evidence
+          path: ${{ runner.temp }}/monitoring-evidence/
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --profile monitoring logs --tail 80
+
+      - name: Tear down
+        if: always()
+        run: docker compose --profile monitoring down -v

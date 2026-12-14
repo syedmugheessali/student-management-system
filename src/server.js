@@ -11,11 +11,11 @@ async function main() {
   const app = createApp({ store });
   const server = app.listen(PORT, () => {
     const version = process.env.APP_VERSION || pkg.version;
-    console.log(`Student Management System v${version} listening on port ${PORT} (storage: ${store.name})`);
+    console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', msg: 'server started', version, port: PORT, storage: store.name }));
   });
 
   const shutdown = (signal) => {
-    console.log(`${signal} received, shutting down`);
+    console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', msg: 'shutting down', signal }));
     server.close(async () => {
       await store.close();
       process.exit(0);
@@ -26,6 +26,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Failed to start application:', err);
+  console.error(JSON.stringify({ time: new Date().toISOString(), level: 'error', msg: 'failed to start', error: err.message }));
   process.exit(1);
 });

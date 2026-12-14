@@ -14,6 +14,8 @@ A small web application for managing students (add, view, update, delete), deliv
 | Infrastructure as Code | Terraform (Docker provider, no cloud) | [terraform/](terraform/) |
 | Configuration management | Ansible | [ansible/](ansible/) |
 | Deployment | Docker Compose | [docker-compose.yml](docker-compose.yml), [scripts/smoke-test.js](scripts/smoke-test.js) |
+| Monitoring & logging | Prometheus, Grafana, JSON logs | [monitoring/](monitoring/), [src/observability.js](src/observability.js) |
+| Security scanning | npm audit, Trivy | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 
 ## Architecture
 
@@ -69,7 +71,7 @@ npm start                       # http://localhost:3000 (in-memory storage)
 
 ```powershell
 npm run lint                    # ESLint
-npm test                        # 29 Jest/Supertest test cases
+npm test                        # 34 Jest/Supertest test cases
 npm run test:coverage           # with coverage report in coverage/
 ```
 
@@ -128,6 +130,19 @@ docker compose ps                                  # new container is up; databa
 ```
 
 The version shown in the page header (and at `/health`) changes after the update.
+
+## 7. Monitoring, logging and security (v1.2.0)
+
+**Monitoring.** The app exposes Prometheus metrics at `/metrics`: request count and latency by route and status, `students_total`, `app_database_up` and Node.js process metrics. Prometheus scrapes it every 5 s and evaluates the alert rules in [monitoring/prometheus/alerts.yml](monitoring/prometheus/alerts.yml): app down, database down, 5xx error ratio above 5 %, and p95 latency above 500 ms. Grafana loads the dashboard in [monitoring/grafana/dashboards/](monitoring/grafana/dashboards/) automatically.
+
+```powershell
+docker compose --profile monitoring up -d --build
+# App http://localhost:8080 · Prometheus http://localhost:9090 · Grafana http://localhost:3001
+```
+
+**Logging.** Every request writes one JSON log line (time, level, method, path, route, status, duration). Docker keeps these logs with rotation (json-file driver, 3 x 10 MB per service): `docker compose logs app`.
+
+**Security.** The **Security Scans** CI job runs `npm audit` on production dependencies and a Trivy scan of the Docker image. The job fails on any fixable CRITICAL vulnerability. It also runs a Trivy configuration scan of the Dockerfile, Compose and Terraform files.
 
 ## Branching strategy
 
