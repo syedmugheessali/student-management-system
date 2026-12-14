@@ -1,0 +1,41 @@
+groups:
+  - name: student-management-system
+    rules:
+      - alert: SmsAppDown
+        expr: up{job="student-management-system"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Student Management System is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for 30 seconds."
+
+      - alert: SmsDatabaseDown
+        expr: app_database_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Application cannot reach PostgreSQL"
+          description: "app_database_up has been 0 for 30 seconds."
+
+      - alert: SmsHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests fail with 5xx"
+          description: "Server error ratio is {{ $value | humanizePercentage }} over 5 minutes."
+
+      - alert: SmsHighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "95th percentile latency above 500 ms"
+          description: "p95 request latency is {{ $value | humanizeDuration }}."
