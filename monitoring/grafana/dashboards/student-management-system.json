@@ -419,7 +419,7 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Process memory and CPU",
+      "title": "Process memory",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

@@ -338,6 +338,8 @@ jobs:
           sleep 50
           curl -s http://localhost:9090/api/v1/alerts | jq '.data.alerts[] | {alert: .labels.alertname, state, severity: .labels.severity}' | tee "$EVIDENCE/06-alerts-during-outage.json"
           curl -s -o /dev/null -w "GET /health -> HTTP %{http_code}\n" http://localhost:8080/health | tee -a "$EVIDENCE/06-alerts-during-outage.json"
+          docker compose ps app | tee "$EVIDENCE/06-app-status-during-outage.txt"
+          docker compose logs --no-log-prefix --tail 12 app | tee "$EVIDENCE/06-app-logs-during-outage.txt"
 
       - name: Screenshots - alert firing
         run: node "$TOOLS/monitoring-screenshots.js" "$EVIDENCE" outage
