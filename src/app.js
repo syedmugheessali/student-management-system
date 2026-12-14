@@ -2,11 +2,18 @@ const path = require('path');
 const express = require('express');
 const { validateStudent, parseId } = require('./validation');
 const { ConflictError } = require('./errors');
+const { createObservability } = require('./observability');
 const pkg = require('../package.json');
 
-function createApp({ store, version = process.env.APP_VERSION || pkg.version }) {
+function createApp({ store, version = process.env.APP_VERSION || pkg.version, log }) {
   const app = express();
   app.disable('x-powered-by');
+
+  // Monitoring and logging: Prometheus metrics + one JSON log line per request
+  const observability = createObservability({ store, version, log });
+  app.use(observability.middleware);
+  app.get('/metrics', observability.metricsHandler);
+
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 

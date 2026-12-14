@@ -8,7 +8,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** PostgreSQL-backed student store used when DATABASE_URL is set. */
 function createPostgresStore(connectionString) {
-  const pool = new Pool({ connectionString });
+  // Fail fast when the database is unreachable, so /health and /metrics answer within
+  // Prometheus's scrape timeout instead of hanging on a connection attempt.
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 2000 });
+
+  // An idle client loses its connection when PostgreSQL restarts or stops. Without this
+  // listener the pool's 'error' event is unhandled and crashes the whole Node.js process.
+  pool.on('error', (err) => {
+    console.error(JSON.stringify({ time: new Date().toISOString(), level: 'error', msg: 'database connection lost', error: err.message }));
+  });
 
   const rethrow = (err) => {
     if (err.code === '23505') {
@@ -19,6 +27,7 @@ function createPostgresStore(connectionString) {
 
   return {
     name: 'postgres',
+    pool,
 
     // Creates the schema, retrying while the database container starts up.
     async init({ retries = 15, delayMs = 2000 } = {}) {
