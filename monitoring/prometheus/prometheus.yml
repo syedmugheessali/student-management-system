@@ -1,6 +1,7 @@
 # Prometheus scrapes the application's /metrics endpoint and evaluates alert rules.
 global:
   scrape_interval: 5s
+  scrape_timeout: 4s
   evaluation_interval: 5s
   external_labels:
     environment: dev
