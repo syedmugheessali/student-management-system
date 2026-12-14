@@ -25,28 +25,28 @@ async function main() {
     console.log(`  saved ${name}.png`);
   };
   const grafana = async (name) => {
-    await page.goto(DASHBOARD, { waitUntil: 'networkidle' });
+    await page.goto(DASHBOARD, { waitUntil: 'load' });
     await page.waitForTimeout(8000); // let every panel query and render
     await shot(name, false);
   };
 
   if (phase === 'healthy') {
-    await page.goto(`${PROM}/targets`, { waitUntil: 'networkidle' });
+    await page.goto(`${PROM}/targets`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await shot('m01-prometheus-targets-up');
 
     const expr = encodeURIComponent('sum by (route, method) (rate(http_requests_total[1m]))');
-    await page.goto(`${PROM}/query?g0.expr=${expr}&g0.tab=graph&g0.range_input=5m`, { waitUntil: 'networkidle' });
+    await page.goto(`${PROM}/query?g0.expr=${expr}&g0.tab=graph&g0.range_input=5m`, { waitUntil: 'load' });
     await page.waitForTimeout(4000);
     await shot('m02-prometheus-request-rate-query');
 
-    await page.goto(`${PROM}/alerts`, { waitUntil: 'networkidle' });
+    await page.goto(`${PROM}/alerts`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await shot('m03-prometheus-alert-rules-inactive');
 
     await grafana('m04-grafana-dashboard-healthy');
   } else if (phase === 'outage') {
-    await page.goto(`${PROM}/alerts`, { waitUntil: 'networkidle' });
+    await page.goto(`${PROM}/alerts`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await shot('m05-prometheus-alert-firing-database-down');
     await grafana('m06-grafana-dashboard-database-down');
