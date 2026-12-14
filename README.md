@@ -142,7 +142,7 @@ docker compose --profile monitoring up -d --build
 
 **Logging.** Every request writes one JSON log line (time, level, method, path, route, status, duration). Docker keeps these logs with rotation (json-file driver, 3 x 10 MB per service): `docker compose logs app`.
 
-**Security.** The **Security Scans** CI job runs `npm audit` on production dependencies and a Trivy scan of the Docker image. The job fails on any fixable CRITICAL vulnerability. It also runs a Trivy configuration scan of the Dockerfile, Compose and Terraform files.
+**Security.** The **Security Scans** CI job runs `npm audit` on production dependencies and a Trivy scan of the Docker image. The job fails on any fixable HIGH or CRITICAL vulnerability. It also runs a Trivy configuration scan of the Dockerfile, Compose and Terraform files.
 
 ## Branching strategy
 

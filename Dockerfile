@@ -14,6 +14,11 @@ ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
 
+# The app never runs npm at runtime. Removing the npm/npx/corepack CLIs that ship with the
+# base image drops their bundled dependencies (e.g. tar), which Trivy reported as HIGH.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
