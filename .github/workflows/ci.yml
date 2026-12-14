@@ -257,12 +257,12 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "0"
 
-      - name: Trivy image scan - gate on fixable CRITICAL vulnerabilities
+      - name: Trivy image scan - gate on fixable HIGH/CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: sms-app:scan
           format: table
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
         env:
