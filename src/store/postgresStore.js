@@ -10,6 +10,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function createPostgresStore(connectionString) {
   const pool = new Pool({ connectionString });
 
+  // An idle client loses its connection when PostgreSQL restarts or stops. Without this
+  // listener the pool's 'error' event is unhandled and crashes the whole Node.js process.
+  pool.on('error', (err) => {
+    console.error(JSON.stringify({ time: new Date().toISOString(), level: 'error', msg: 'database connection lost', error: err.message }));
+  });
+
   const rethrow = (err) => {
     if (err.code === '23505') {
       throw new ConflictError('A student with this email or enrollment number already exists');
@@ -19,6 +25,7 @@ function createPostgresStore(connectionString) {
 
   return {
     name: 'postgres',
+    pool,
 
     // Creates the schema, retrying while the database container starts up.
     async init({ retries = 15, delayMs = 2000 } = {}) {

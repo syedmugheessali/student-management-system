@@ -18,6 +18,8 @@ describe('createStore', () => {
   test('uses PostgreSQL storage when DATABASE_URL is set', async () => {
     const store = createStore({ DATABASE_URL: 'postgres://user:pass@localhost:5432/db' });
     expect(store.name).toBe('postgres');
+    // a lost database connection must be handled, not crash the process
+    expect(store.pool.listenerCount('error')).toBeGreaterThan(0);
     await store.close();
   });
 });
